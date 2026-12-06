@@ -32,12 +32,11 @@ jobs:
         with:
           bun-version-file: .bun-version
       - run: bun install --frozen-lockfile
+      - run: bun run security:test
+      - run: bun run security:check
       - run: bun run validate
       - run: git diff --exit-code
-      # braces GHSA-vfj7-8cjw-p6xm: no fixed release exists (3.0.3 is latest)
-      # and the only chains are dev-time lint globs (eslint-config-next >
-      # fast-glob > micromatch). Drop the ignore once a fixed braces ships.
-      - run: bun audit --ignore=GHSA-vfj7-8cjw-p6xm
+      - run: bun audit
 
   e2e:
     runs-on: ubuntu-latest
