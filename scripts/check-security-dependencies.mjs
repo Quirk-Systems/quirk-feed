@@ -73,7 +73,7 @@ export function checkLintGlobReplacement(packages) {
     ]) {
       if (entry?.[2]?.[kind]?.["fast-glob"] !== undefined) {
         if (
-          resolved !== "@next/eslint-plugin-next@16.4.6" ||
+          resolved !== "@next/eslint-plugin-next@16.5.3" ||
           kind !== "dependencies"
         ) {
           throw new Error("Unreviewed fast-glob consumer at " + path);
