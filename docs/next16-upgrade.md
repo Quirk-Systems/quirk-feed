@@ -212,3 +212,88 @@ verification and human acceptance remain outstanding.
 
 Receipt invalidators: source or dependency changes, changed runtime/hosting,
 authentication changes, new middleware/rewrites/fetch/image paths, or new advisories.
+
+## Testing-runtime ripple disposition (2026-12-20)
+
+Follow-up to [issue #35](https://github.com/Quirk-Systems/quirk-feed/issues/35)
+and the [Quirk-wide ripple ledger, issue #54](https://github.com/Quirk-Systems/.github/issues/54).
+The verification below applies to source commit
+`50327772881ad32b596cee403a0b3e30275815c0` (parent
+`675fbe12041cd056b5893de30b6ea037e8b2b380`). This follow-up changes this
+record only; it does not claim CI on the documentation commit.
+
+**Disposition: Constrain.** Keep this repository's independent Node contract
+(`>=24.21.0 <25`, with `.node-version` at `24.21.0`) and the existing testing
+packages. No scaffold majors or unrelated dependency changes are warranted.
+The tested local runtime was Node `24.22.1` and Bun `1.4.2`; the local Node
+patch is inside the declared range, but is not the exact `.node-version` patch.
+
+### Runtime and installed graph
+
+Exact locked package metadata was checked against the installed package
+manifests and registry metadata:
+
+| Package | Locked version | Node engine | Relevant peer resolution |
+| --- | --- | --- | --- |
+| `vitest` | 5.0.5 | `^22.12.0 || ^24.0.0 || >=26.0.0` | Vite `^6.4.0 || ^7.0.0 || ^8.0.0`; jsdom optional peer |
+| `@vitest/coverage-v8` | 5.0.5 | No engine declared | Vitest exactly `5.0.5` |
+| `jsdom` | 30.0.1 | `^22.22.2 || ^24.15.0 || >=26.0.0` | Optional canvas peer |
+| `@testing-library/jest-dom` | 7.0.1 | `>=22` | Vitest `>=0.32`; `@testing-library/dom >=10 <11` |
+| `vite` | 8.3.8 | `^20.19.0 || >=22.12.0` | Node types `^20.19.0 || >=22.12.0` |
+| `next` | 16.4.6 | `>=20.9.0` | React/React DOM 19 accepted |
+| `@playwright/test` / `playwright` | 1.63.0 | `>=20` | Browser binaries installed from the matching Playwright package |
+| `undici` override | 8.12.3 | `>=22.19.0` | No peers |
+
+Thus the locked testing lane admits Node 24 from `24.15.0`, but this app's
+declared floor is stricter at `24.21.0`; retain that independent decision.
+Vitest and its coverage provider match exactly, Vite 8 satisfies Vitest's peer
+range, and the DOM/testing-library peer ranges are satisfied. The frozen install
+resolved Vitest/coverage `5.0.5`, jsdom `30.0.1`, Vite `8.3.8`, and Playwright
+`1.63.0`; the installed graph and `bun.lock` contain no Tinypool. The frozen
+install left `package.json` and `bun.lock` unchanged.
+
+### Verification receipt
+
+Commands were run on the checkout above, using Bun 1.4.2 (provided through
+`npm exec --yes --package=bun@1.4.2 -- bun ...` because Bun was not initially on
+`PATH`):
+
+| Command | Result |
+| --- | --- |
+| `bun install --frozen-lockfile` | Passed; 470 packages installed; lockfile unchanged |
+| `bun run validate` | Passed format, lint, route type generation, TypeScript, 33 unit tests, and production build |
+| `bun run test:coverage` | Passed 33 tests; 95.4% statements and 95.18% lines |
+| `bun run test:e2e:install` | Installed OS dependencies and browser engines for Playwright 1.63.0 |
+| `bun run test:e2e` | Passed all 24 cases across Chromium, Firefox, WebKit, and mobile Chromium |
+| `bun audit` | Two moderate entries for GHSA-rfgr-cjwv-66j6; see audit scope below |
+
+The E2E command uses `scripts/e2e.mjs` and `playwright.config.ts`: it created
+an isolated temporary database and port, built and started its own production
+server, and cleaned up the temporary directory. Recovery/retry and oversized
+request cases passed in all four projects. The production build emitted the
+existing dynamic-filesystem tracing warning at `src/lib/db/connection.ts:21`;
+the build succeeded.
+
+### Audit scope and remaining advisory
+
+The full Bun audit reports vulnerable `semver@6.3.1` and `semver@7.8.5` against
+GHSA-rfgr-cjwv-66j6 (moderate; affected ranges `<6.3.2` and `<7.8.6`).
+`semver@7.8.6` is not affected. The clean production-only install contains
+`semver@6.3.1` under Babel, reachable through Next's `styled-jsx` dependency;
+`7.8.5` is from the development graph. The production-reachable `6.3.1`
+advisory remains open and is reported, not silently waived or changed as part
+of this testing-runtime disposition.
+
+Bun 1.4.2's `bun audit` has no production-only flag and continues to inspect
+the whole lockfile after a clean `bun install --production --frozen-lockfile`.
+Therefore the full audit is exact to the committed lock, and the isolated
+production install establishes the production-reachable version, but a
+separate clean production-only audit result cannot be claimed with this Bun
+command. No lockfile or dependency change was made to mask that limitation.
+
+**Ledger update:** retain this repo's runtime and dependency lane as verified
+locally at the exact source commit above; carry the moderate production
+`semver` advisory as a separate follow-up under
+[parent ledger #54](https://github.com/Quirk-Systems/.github/issues/54).
+This receipt is not a hosted CI result, deployment verification, or merge
+authorization.
